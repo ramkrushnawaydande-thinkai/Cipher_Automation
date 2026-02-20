@@ -1,0 +1,32 @@
+{
+  "adminUsers": [
+    {
+      "email": "broad@mailinator.com",
+      "password": "Pass@123",
+      "userType": "admin",
+      "firstName": "Admin",
+      "lastName": "User"
+    }
+  ],
+  "providerUsers": [
+    {
+      "email": "provider@mailinator.com",
+      "password": "Pass@123",
+      "userType": "provider",
+      "firstName": "Provider",
+      "lastName": "User"
+    }
+  ],
+  "invalidLoginCredentials": [
+    {
+      "email": "invalid@mailinator.com",
+      "password": "WrongPassword@123",
+      "expectedError": "Invalid email or password"
+    },
+    {
+      "email": "nonexistent@test.com",
+      "password": "Pass@123",
+      "expectedError": "User not found"
+    }
+  ]
+}

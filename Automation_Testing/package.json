@@ -1,0 +1,43 @@
+{
+  "name": "@cipher/automation-tests",
+  "version": "1.0.0",
+  "description": "Playwright Automation Testing Framework using Page Object Model",
+  "private": true,
+  "scripts": {
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "test:debug": "playwright test --debug",
+    "test:auth": "playwright test tests/auth.spec.js",
+    "test:dashboard": "playwright test tests/dashboard.spec.js",
+    "test:qa": "TEST_ENV=QA playwright test",
+    "test:dev": "TEST_ENV=DEV playwright test",
+    "test:staging": "TEST_ENV=STAGING playwright test",
+    "test:chromium": "playwright test --project=chromium",
+    "test:firefox": "playwright test --project=firefox",
+    "test:webkit": "playwright test --project=webkit",
+    "test:mobile": "playwright test --project='Mobile Chrome'",
+    "test:single": "playwright test --workers=1",
+    "test:parallel": "playwright test --workers=4",
+    "report": "playwright show-report",
+    "report:path": "echo './automation-tests/reports/html-report/index.html'",
+    "codegen": "playwright codegen https://qa.admin.ciphertc.com",
+    "install:browsers": "playwright install"
+  },
+  "keywords": [
+    "playwright",
+    "automation",
+    "testing",
+    "page-object-model",
+    "pom",
+    "e2e",
+    "ui-testing"
+  ],
+  "author": "QA Team",
+  "license": "MIT",
+  "devDependencies": {
+    "@playwright/test": "^1.40.1"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

@@ -1,0 +1,73 @@
+# Playwright Automation Framework .gitignore
+
+# Dependencies
+node_modules/
+package-lock.json
+yarn.lock
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# Test Reports (auto-generated)
+reports/
+automation-tests/reports/*
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webm
+*.mp4
+
+# Logs
+*.log
+logs/
+
+# OS Files
+.DS_Store
+thumbs.db
+*.swp
+*.swo
+*~
+
+# IDE Files
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+.project
+.classpath
+
+# Playwright
+.playwright/
+browsers/
+
+# Sensitive Data
+credentials.json
+secrets.json
+keys.json
+
+# Test Cache
+.test-cache/
+.playwright-cache/
+test-results/
+
+# Build artifacts
+dist/
+build/
+out/
+
+# Temporary files
+temp/
+tmp/
+*.tmp
+*.bak
+
+# Coverage reports
+coverage/
+.coverage
+*.lcov
+
+# CI/CD artifacts
+.github/workflows/*.log
