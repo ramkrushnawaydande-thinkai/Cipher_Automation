@@ -75,5 +75,6 @@ test.describe('Master', () => {
         await masterPage.fillDrugMasterForm(drugData);
         await masterPage.clickSaveDrugMaster();
         await masterPage.closeSuccessModal();
+
     });
 });

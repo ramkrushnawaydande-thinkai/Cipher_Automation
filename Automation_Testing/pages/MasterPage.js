@@ -112,7 +112,7 @@ class MasterPage {
             await this.page.goto(`${base}/admin/master/drug-master`);
         }
         await this.page.waitForTimeout(4000);
-        await this.page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
+        await this.page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => { });
     }
 
     async clickAddDrugMaster() {
@@ -185,6 +185,209 @@ class MasterPage {
         await saveBtn.scrollIntoViewIfNeeded();
         await saveBtn.click();
         await this.page.waitForTimeout(2000);
+    }
+
+    // ── Forms navigation and builder helpers ─────────────────────────────────
+    async navigateToForms() {
+        this.logger.info('Navigating to Master > Forms');
+        const masterLink = this.page
+            .locator('li, a, span, div')
+            .filter({ hasText: /^Master$/i })
+            .first();
+        if (await masterLink.isVisible({ timeout: 5000 }).catch(() => false)) {
+            await masterLink.click({ force: true });
+            await this.page.waitForTimeout(800);
+        }
+
+        const formsAnchor = this.page.locator("a[href='/admin/master/forms']").first();
+        if (await formsAnchor.isVisible({ timeout: 5000 }).catch(() => false)) {
+            await formsAnchor.click({ force: true });
+        } else {
+            const base = this.page.url().split('/admin')[0];
+            await this.page.goto(`${base}/admin/master/forms`);
+        }
+        await this.page.waitForLoadState('networkidle').catch(() => { });
+        await this.page.waitForTimeout(1500);
+        this.logger.info(`On URL: ${this.page.url()}`);
+    }
+
+    async clickAddForm() {
+        this.logger.info('Clicking Add Form button');
+        const addBtn = this.page.getByText('Add Form', { exact: true });
+        await addBtn.waitFor({ state: 'visible', timeout: 10000 });
+        await addBtn.click({ force: true });
+        await this.page.waitForTimeout(1500);
+        this.logger.info('Add Form dialog opened');
+    }
+
+    /**
+     * Drag a builder component into the canvas area.
+     * This uses best-effort selectors for react-formio builder elements.
+     */
+    async dragBuilderComponent(componentName) {
+        this.logger.info(`Attempting to drag component: ${componentName}`);
+        // Source: toolbox component item (try a few common selectors)
+        const sourceSelectors = [
+            `text=${componentName}`,
+            `.formbuilder .builder-components :text-is("${componentName}")`,
+            `.formbuilder .components [title*="${componentName}"]`,
+        ];
+
+        let source = null;
+        for (const sel of sourceSelectors) {
+            try {
+                const loc = this.page.locator(sel).first();
+                if (await loc.isVisible({ timeout: 1000 }).catch(() => false)) {
+                    source = loc;
+                    break;
+                }
+            } catch (e) {
+                // ignore
+            }
+        }
+
+        if (!source) {
+            this.logger.warn(`Could not find source component for ${componentName}`);
+            return false;
+        }
+
+        // Target: form builder canvas area
+        const target = this.page.locator('.formbuilder, .formio-builder, .fb-editor').first();
+        if (!(await target.isVisible({ timeout: 2000 }).catch(() => false))) {
+            this.logger.warn('Form builder canvas not visible');
+            return false;
+        }
+
+        try {
+            // Perform drag and drop
+            const srcBox = await source.boundingBox();
+            const dstBox = await target.boundingBox();
+            if (srcBox && dstBox) {
+                await this.page.mouse.move(srcBox.x + srcBox.width / 2, srcBox.y + srcBox.height / 2);
+                await this.page.mouse.down();
+                await this.page.mouse.move(dstBox.x + dstBox.width / 2, dstBox.y + dstBox.height / 2, { steps: 10 });
+                await this.page.mouse.up();
+                await this.page.waitForTimeout(800);
+                this.logger.info(`Dragged ${componentName} successfully`);
+                return true;
+            }
+        } catch (error) {
+            this.logger.warn(`Drag failed for ${componentName}: ${error.message}`);
+        }
+        return false;
+    }
+
+    async createPatientIntakeForm(formName = `Patient Intake ${Date.now()}`) {
+        this.logger.info('Creating Patient Intake form');
+        // Fill top form details
+        const nameInput = this.page.getByPlaceholder('Enter Form Name');
+        await nameInput.fill(formName);
+
+        const typeSelect = this.page.locator('label:has-text("Form Type")').locator('..').locator('select, div[role="button"]').first();
+        if (await typeSelect.isVisible({ timeout: 2000 }).catch(() => false)) {
+            await typeSelect.click();
+            // Pick a random available option from the dropdown
+            const options = this.page.locator('[role="option"], #menu-formType li');
+            const count = await options.count().catch(() => 0);
+            if (count > 0) {
+                const pick = Math.floor(Math.random() * Math.min(count, 2));
+                await options.nth(pick).click({ force: true });
+            } else {
+                // fallback: click visible text option containing INTAKE
+                const intakeOption = this.page.getByText('INTAKE_FORM', { exact: false }).first();
+                if (await intakeOption.isVisible({ timeout: 1000 }).catch(() => false)) {
+                    await intakeOption.click({ force: true });
+                }
+            }
+            // close any lingering popover
+            await this.page.keyboard.press('Escape');
+            await this.page.waitForTimeout(300);
+        }
+
+        // Select a speciality if available
+        const specialityInput = this.page.locator("input[placeholder='Enter Speciality'], input[name='specialityEntities']").first();
+        if (await specialityInput.isVisible({ timeout: 1000 }).catch(() => false)) {
+            await specialityInput.click();
+            // pick first option
+            const opt = this.page.locator('[role="option"]').first();
+            if (await opt.isVisible({ timeout: 1000 }).catch(() => false)) {
+                await opt.click({ force: true });
+            }
+        }
+
+        // Add components via drag-and-drop (best-effort), dropping near the 'Submit' element if present
+        const componentsToAdd = ['Text Field', 'Text Area', 'Select', 'Date / Time'];
+        // find submit element in canvas to use as drop target
+        let submitTarget = null;
+        try {
+            const submitEl = this.page.getByText('Submit').first();
+            if (await submitEl.isVisible({ timeout: 1500 }).catch(() => false)) {
+                submitTarget = await submitEl.boundingBox();
+            }
+        } catch (e) {
+            submitTarget = null;
+        }
+
+        for (const comp of componentsToAdd) {
+            // if we have a submit target, compute a drop point slightly to its left
+            if (submitTarget) {
+                // attempt to find source and perform manual mouse drag to specific drop point
+                const added = await this.dragBuilderComponent(comp).catch(() => false);
+                if (added) {
+                    // try to click the recently added component area to open settings
+                    const dx = Math.max(5, (submitTarget.x - 100));
+                    const dy = submitTarget.y + submitTarget.height / 2;
+                    await this.page.mouse.move(dx, dy);
+                    await this.page.mouse.click(dx, dy, { button: 'left' });
+                }
+            } else {
+                await this.dragBuilderComponent(comp).catch(() => { });
+            }
+
+            // Try to set a sensible label for the added field
+            const fieldNames = {
+                'Text Field': 'Patient Name',
+                'Text Area': 'Medical History',
+                'Select': 'Gender',
+                'Date / Time': 'Date of Birth',
+            };
+            const desired = fieldNames[comp] || comp;
+            // various possible label input selectors inside component edit pane
+            const labelSelectors = [
+                'input[placeholder="Label"]',
+                'input[name="label"]',
+                'input[aria-label="Label"]',
+                'input[placeholder="Enter Label"]',
+                'input[placeholder*="Label"]',
+            ];
+            for (const sel of labelSelectors) {
+                try {
+                    const locator = this.page.locator(sel).first();
+                    if (await locator.isVisible({ timeout: 1200 }).catch(() => false)) {
+                        await locator.fill(desired);
+                        await this.page.keyboard.press('Tab');
+                        await this.page.waitForTimeout(300);
+                        break;
+                    }
+                } catch (e) {
+                    // ignore
+                }
+            }
+        }
+
+        // Save the form
+        // Ensure any popovers are closed before saving
+        await this.page.keyboard.press('Escape');
+        await this.page.waitForTimeout(400);
+        const saveBtn = this.page.getByRole('button', { name: /Save Form|Save Form/i }).first();
+        if (await saveBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
+            await saveBtn.click({ force: true });
+            await this.page.waitForTimeout(2000);
+        } else {
+            const submit = this.page.locator('button[type="submit"]').first();
+            if (await submit.isVisible({ timeout: 2000 }).catch(() => false)) await submit.click({ force: true });
+        }
+        this.logger.info('Patient Intake form create attempted');
     }
 
     async clickAddServiceCode() {
